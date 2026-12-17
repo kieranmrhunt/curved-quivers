@@ -86,6 +86,33 @@ paths. It does not calculate geodesic trajectories. Without `transform`,
 coordinates are interpreted in the axes'
 own data system. Paths stop at the input grid edges even on global maps.
 
+## Reproducing the ERA5 comparison
+
+`era5_comparison.py` compares the default Matplotlib arrows with curved
+arrows at the same locations. The script reads the scale chosen by
+`ax.quiver` separately for each case and checks the displayed arc lengths
+and keys against it. The example also needs Cartopy, SciPy and netCDF4.
+
+```sh
+python era5_comparison.py analysis.nc monthly_u.nc monthly_v.nc monthly_sp.nc figures
+```
+
+Use NetCDF files from the Copernicus Climate Data Store on the 0.25° grid
+with latitude decreasing north to south. Larger domains are fine.
+
+- For [Cyclone Amphan](https://www.pib.gov.in/PressReleasePage.aspx?PRID=1624992),
+  supply [ERA5 hourly pressure-level winds](https://cds.climate.copernicus.eu/datasets/reanalysis-era5-pressure-levels)
+  (`u` and `v` at 850 hPa) in the first file. Include 18 May 2020 at 12 UTC
+  and cover 80–93°E, 9–19°N.
+- For the monsoon, supply [monthly pressure-level winds](https://cds.climate.copernicus.eu/datasets/reanalysis-era5-pressure-levels-monthly-means)
+  (`u` and `v` at 850 hPa) and [monthly surface pressure](https://cds.climate.copernicus.eu/datasets/reanalysis-era5-single-levels-monthly-means)
+  (`sp` in Pa) for July in each year from 1991 through 2020. Cover
+  40–115°E, 12°S–44°N. If both components share one file, pass it twice.
+
+The script shades the magnitude of the July mean wind vector and masks
+locations with mean surface pressure below 850 hPa in the monsoon panels.
+It saves the four-panel comparison in PNG and PDF formats.
+
 ## Tests
 
 Run `python -m unittest -v`. The map tests skip automatically when Cartopy
