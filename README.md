@@ -1,0 +1,92 @@
+# Curved quivers
+
+`velovect` draws short streamlines with lengths proportional to vector speed.
+It requires NumPy and Matplotlib. Run `python wrapper.py` to compare curved
+arrows, straight arrows and streamlines on a rotating field.
+
+```python
+import matplotlib.pyplot as plt
+import numpy as np
+from modplot import velovect
+
+x = y = np.linspace(-3, 3, 101)
+X, Y = np.meshgrid(x, y)
+fig, ax = plt.subplots()
+ax.set(aspect='equal', ylim=(-3, 3.75))
+q = velovect(ax, x, y, -Y, X, grains=15, scale=1.3, color=np.hypot(X, Y))
+ax.quiverkey(q, .45, .945, 2, '2 units', labelpos='E')
+fig.colorbar(q.lines, ax=ax, label='Speed')
+plt.show()
+```
+
+## Reading the key
+
+Compare the **arc length** of an arrow, from its starting point to its tip,
+with the straight key. The length represents the speed at that starting point.
+The direction follows the local vector field along the curve. Resizing the
+plot or changing its aspect ratio preserves the length comparison.
+
+```text
+arc length = axes width × (scale / grains) × (starting speed / maximum grid speed)
+```
+
+The key takes a speed in the same units as `u` and `v`. For example, if the
+maximum speed is 20 m/s, `scale=1` and `grains=10`, a 10 m/s key spans 5%
+of the axes width. Fields with different maxima have different scales. To
+compare panels directly, keep `scale / (grains * maximum_speed)` and the axes
+width the same across panels.
+
+Earlier versions averaged speeds along the curve and rounded lengths to
+integration steps. The new scaling can change existing plots. Default seeds
+now sit at the centres of a `grains` by `grains` grid. Pass `start_points` as
+an array of shape `(N, 2)` to set their locations. `grains` still sets the
+length scale when supplying seeds.
+
+## Grids and missing data
+
+- Supply strictly increasing or decreasing 1-D coordinates, or a rectilinear
+  `np.meshgrid`. Components must have shape `(len(y), len(x))` for 1-D inputs.
+  Curvilinear grids need regridding first.
+- Zero-speed, masked and non-finite starting vectors are skipped. A shaft
+  that stops early at the data boundary, a mask or a projection seam has
+  no arrowhead. Only complete arrows should be measured against the key.
+- `color` and `linewidth` each accept a constant or a grid shaped like `u`.
+  Gridded values vary along the path. Use `q.lines` for a colorbar and
+  `q.arrows` to access the arrowhead collection.
+
+## Cartopy
+
+Pass the grid's source CRS as `transform`. The axes projection sets the
+display projection. Coordinates and any explicit seeds stay in the source
+CRS. This example needs Cartopy and uses no downloaded map features.
+
+```python
+import cartopy.crs as ccrs
+import matplotlib.pyplot as plt
+import numpy as np
+from modplot import velovect
+
+lon = np.linspace(-180, 180, 181)
+lat = np.linspace(85, 45, 41)
+u = 20 * np.cos(np.deg2rad(lat[:, None])) * np.ones_like(lon)
+v = np.zeros_like(u)
+
+source = ccrs.PlateCarree()
+fig, ax = plt.subplots(subplot_kw={'projection': ccrs.NorthPolarStereo()})
+ax.set_extent([-180, 180, 30, 90], crs=source)
+ax.gridlines()
+q = velovect(ax, lon, lat, u, v, transform=source, grains=16, scale=1.4)
+ax.quiverkey(q, .17, .93, 10, '10 m/s', labelpos='E')
+plt.show()
+```
+
+Components give directions along the source grid axes. The integrator
+follows those directions in source coordinates and projects the resulting
+paths. It does not calculate geodesic trajectories. Without `transform`,
+coordinates are interpreted in the axes'
+own data system. Paths stop at the input grid edges even on global maps.
+
+## Tests
+
+Run `python -m unittest -v`. The map tests skip automatically when Cartopy
+is unavailable.

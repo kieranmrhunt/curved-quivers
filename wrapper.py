@@ -1,56 +1,37 @@
+"""Compare straight arrows, streamlines and curved arrows on the same field."""
+
 import matplotlib.pyplot as plt
 import numpy as np
+
 from modplot import velovect
 
-w = 3
-Y, X = np.mgrid[-w:w:100j, -w:w:100j]
 
-#U = -1 - X**2 + Y
-#V = 1 + X - Y**2
+def main():
+    w = 3
+    y, x = np.mgrid[-w:w:100j, -w:w:100j]
+    u, v = -y, x
+    speed = np.hypot(u, v)
+    grains, scale = 13, 1.45
 
-#U = np.sin(X)*np.sin(Y)
-#V = np.cos(X)*np.sin(Y)
+    fig, axes = plt.subplots(1, 3, figsize=(14, 5), constrained_layout=True)
+    for ax, title in zip(axes, ['Quiver', 'Streamplot', 'Curved quivers']):
+        shading = ax.contourf(x, y, speed, levels=20, cmap='viridis', alpha=.6)
+        ax.set(title=title, aspect='equal', xlim=(-w, w), ylim=(-w, w))
 
-U = -Y
-V = X
+    # Use the same seeds and speed scale in the two quiver panels.
+    centres = (np.arange(grains) + .5) * (2 * w / grains) - w
+    xs, ys = np.meshgrid(centres, centres)
+    straight = axes[0].quiver(xs, ys, -ys, xs, scale_units='width',
+                              scale=speed.max() * grains / scale)
+    axes[1].streamplot(x, y, u, v, color='k')
+    curved = velovect(axes[2], x, y, u, v, color='k', arrowstyle='fancy',
+                      scale=scale, grains=grains)
+    for ax, arrows in [(axes[0], straight), (axes[2], curved)]:
+        ax.quiverkey(arrows, .45, -.12, 3, '3 units', labelpos='E')
 
-#U = -Y*np.sin(Y)*np.cos(Y)
-#V = X*np.sin(X)*np.cos(X)
-
-
-W = np.sqrt(U**2 + V**2)
-
-f, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(15,4))
-
-s=10
-ax1.quiver(X[::s,::s],Y[::s,::s],U[::s,::s],V[::s,::s])
-ax2.streamplot(X,Y,U,V, color='k')
-
-
-grains = 15
-tmp =  np.linspace(-3, 3, grains)
-xs = np.tile(tmp, grains)
-ys = np.repeat(tmp, grains)
+    fig.colorbar(shading, ax=axes, label='Speed', shrink=.8)
+    plt.show()
 
 
-seed_points = np.array([list(xs), list(ys)])
-
-scale=2.
-
-velovect(ax3,X,Y,U,V, arrowstyle='fancy', scale = 1.5, grains = 15, color='k')
-
-				   
-for ax in ax1, ax2, ax3:
-	cs = ax.contourf(X,Y, W, cmap=plt.cm.viridis, alpha=0.5, zorder=-1)
-	ax.set_xlim([-3,3])
-	ax.set_ylim([-3,3])
-
-ax1.set_title("Quiver")
-ax2.set_title("Streamplot")
-ax3.set_title("Curved quivers")
-
-
-plt.colorbar(cs, ax=[ax1,ax2,ax3])    
-plt.show()
-
-
+if __name__ == '__main__':
+    main()
