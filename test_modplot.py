@@ -16,10 +16,10 @@ except ImportError:
 
 
 def path_length(q):
-    """Sum actual rendered shaft lengths, including the final partial step."""
+    """Sum the centreline lengths, including the portion under each head."""
     transform = q.lines.get_transform()
     return sum(np.hypot(*np.diff(transform.transform(p), axis=0).T).sum()
-               for p in q.lines.get_segments())
+               for p in q.trajectories)
 
 
 def key_length(key):
@@ -71,8 +71,32 @@ class TestVelovect(unittest.TestCase):
                      start_points=[[1, 1]])
         self.fig.canvas.draw()
         self.assertEqual(len(q.arrows.get_paths()), 1)
-        assert_allclose(q.lines.get_segments()[0][[0, -1]], [[1, 1], [0, 1]],
+        assert_allclose(q.trajectories[0][[0, -1]], [[1, 1], [0, 1]],
                         atol=1e-12)
+
+    def test_filled_head_covers_shaft_end(self):
+        q = velovect(self.ax, self.x, self.x, self.u, self.v, linewidth=3,
+                     arrowsize=2, grains=4, start_points=[[.25, .5]])
+        for dpi in (72, 300):
+            self.fig.set_dpi(dpi)
+            self.fig.canvas.draw()
+            shaft, = q.lines.get_segments()
+            head, = q.arrows.get_paths()
+            join = self.ax.transData.transform(shaft[-1])
+            tip = self.ax.transData.transform([.5, .5])
+            assert_allclose(head.vertices[1], tip)
+            self.assertLess(join[0], tip[0])
+            for sign in (-1, 1):
+                self.assertTrue(head.contains_point(join + [0, sign * 1.5 * dpi / 72]))
+
+    def test_tiny_head_has_no_protruding_shaft(self):
+        q = velovect(self.ax, self.x, self.x, self.u, self.v,
+                     scale=.04, start_points=[[.4, .5]], color=self.u,
+                     linewidth=self.u)
+        self.fig.canvas.draw()
+        self.assertEqual(q.lines.get_segments(), [])
+        head, = q.arrows.get_paths()
+        self.assertAlmostEqual(np.ptp(head.vertices[:, 0]), path_length(q))
 
     def test_grid_roundoff_does_not_truncate_arrows(self):
         for n in (5, 101, 301):
@@ -124,7 +148,7 @@ class TestVelovect(unittest.TestCase):
                      start_points=[[.75, .5]])
         key = self.ax.quiverkey(q, .5, .9, .25, '0.25')
         self.fig.canvas.draw()
-        path, = q.lines.get_segments()
+        path, = q.trajectories
         self.assertGreater(path[-1, 1], .5)
         assert_allclose(np.hypot(*(path - .5).T), .25, atol=1e-5)
         self.assertAlmostEqual(key_length(key), path_length(q))
@@ -156,7 +180,7 @@ class TestCartopy(unittest.TestCase):
                      start_points=[[90, 60]], grains=10)
         key = ax.quiverkey(q, .5, .9, 1, '1')
         self.fig.canvas.draw()
-        path, = q.lines.get_segments()
+        path, = q.trajectories
         # East at 90E points up on this map and follows a latitude circle.
         self.assertGreater(path[-1, 1], path[0, 1])
         self.assertLess(path[-1, 0], path[0, 0])

@@ -81,14 +81,12 @@ def row(fig, data, bottom, *, storm):
     speed = np.hypot(u, v)
     if storm:
         title = '(a)  Cyclone Amphan'
-        subtitle = 'Bay of Bengal   ·   18 May 2020, 12 UTC'
-        extent = (83.25, 89.25, 11.75, 16.25)
-        xticks = np.arange(84, 90)
-        yticks = np.arange(12, 17)
+        extent = (82.25, 90.25, 11, 17)
+        xticks = np.arange(83, 91)
+        yticks = np.arange(11, 18)
         dx, dy, vmax, reference = .5, .5, 50, 30
     else:
         title = '(b)  Indian summer monsoon'
-        subtitle = 'July mean   ·   1991–2020'
         extent = (47, 103, -6, 36)
         xticks = np.arange(50, 101, 10)
         yticks = np.arange(0, 31, 10)
@@ -97,7 +95,6 @@ def row(fig, data, bottom, *, storm):
     left, right, width, height = .059, .488, .409, .345
     header = bottom + height + .023
     fig.text(left, header, title, size=15, weight='bold', va='center')
-    fig.text(.345, header, subtitle, size=11, va='center', color='#43586a')
     axes = []
     for x in [left, right]:
         ax = fig.add_axes([x, bottom, width, height], projection=CRS)
@@ -146,10 +143,13 @@ def row(fig, data, bottom, *, storm):
     # Matplotlib computes its default scale and width only on first draw.
     fig.canvas.draw()
     width_pt = straight.width * axes[0].bbox.width * 72 / fig.dpi
+    # ArrowStyle specifies full length and half-width in units of 10 points.
+    style = (f'-|>,head_length={straight.headlength / 10},'
+             f'head_width={straight.headwidth / 20}')
     curved = velovect(axes[1], lon, lat, u, v, color=INK, transform=CRS,
                       grains=1, scale=np.nanmax(speed) / straight.scale,
                       start_points=np.column_stack((xs, ys)),
-                      linewidth=width_pt, arrowsize=width_pt * .94)
+                      linewidth=width_pt, arrowsize=width_pt, arrowstyle=style)
     key = axes[1].quiverkey(curved, .806, header, reference,
                             f'{reference} m s$^{{-1}}$', labelpos='E',
                             coordinates='figure', labelsep=.08, fontproperties={'size': 11})
@@ -158,7 +158,9 @@ def row(fig, data, bottom, *, storm):
     key_path = key.vector.get_transform().transform(key.vector.get_paths()[0].vertices)
     np.testing.assert_allclose(np.ptp(key_path[:, 0]),
                                reference * axes[0].bbox.width / straight.scale)
-    paths = curved.lines.get_segments()
+    paths = curved.trajectories
+    tips = [p.vertices[1] for p in curved.arrows.get_paths()]
+    np.testing.assert_allclose(tips, axes[1].transData.transform([p[-1] for p in paths]))
     lengths = [np.linalg.norm(np.diff(axes[1].transData.transform(p), axis=0),
                               axis=1).sum() for p in paths]
     np.testing.assert_allclose(lengths, speed[j, i] * axes[0].bbox.width / straight.scale,
@@ -170,17 +172,11 @@ def row(fig, data, bottom, *, storm):
 def plot(storm, monsoon):
     """Return the paired comparison with a shared key for each row."""
     fig = plt.figure(figsize=(13, 13 * .409 * .75 / .345))
-    fig.text(.059, .955, '850 hPa winds', size=22, weight='bold', va='center')
-    fig.text(.96, .955, 'ERA5   /   0.25° grid', size=12, color='#43586a',
-             ha='right', va='center')
+    fig.text(.478, .955, '850 hPa winds', size=22, weight='bold', va='center', ha='center')
     for x, text in [(.2635, 'Matplotlib quiver'), (.6925, 'Curved quivers')]:
         fig.text(x, .903, text, size=15, weight='semibold', ha='center')
-    row(fig, storm, .506, storm=True)
-    row(fig, monsoon, .067, storm=False)
-    fig.text(.059, .014, 'Arrows start at the same grid points in each pair. '
-             'Curved arrow length is measured along the path.', size=9, color='#43586a')
-    fig.text(.96, .014, 'Grey indicates mean surface pressure below 850 hPa.', size=9,
-             color='#43586a', ha='right')
+    row(fig, storm, .5, storm=True)
+    row(fig, monsoon, .046, storm=False)
     return fig
 
 

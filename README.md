@@ -53,6 +53,10 @@ length scale when supplying seeds.
 - `color` and `linewidth` each accept a constant or a grid shaped like `u`.
   Gridded values vary along the path. Use `q.lines` for a colorbar and
   `q.arrows` to access the arrowhead collection.
+- Filled arrowheads cover the ends of the shafts. To measure a full path
+  including the tip, use `q.trajectories` after drawing. These centreline
+  arrays are in axes data coordinates. Apply `ax.transData.transform` to
+  measure their arc lengths in display units.
 
 ## Cartopy
 

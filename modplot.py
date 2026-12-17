@@ -184,6 +184,20 @@ def _trace(field, seeds, transform, lengths):
             owners[order], np.concatenate(ends)[order])
 
 
+def _shaft(path, inset):
+    """Cut a display-space polyline by arc length, starting at its tip."""
+    if inset <= 0:
+        return path
+    backwards = path[::-1]
+    distance = np.r_[0., np.cumsum(np.hypot(*np.diff(backwards, axis=0).T))]
+    if inset >= distance[-1]:
+        return path[:1]
+    i = np.searchsorted(distance, inset)
+    fraction = (inset - distance[i - 1]) / (distance[i] - distance[i - 1])
+    join = backwards[i - 1] + fraction * (backwards[i] - backwards[i - 1])
+    return np.vstack((path[:-i], join))
+
+
 class StreamplotSet(Quiver):
     """Curved field artist with the standard Matplotlib Quiver scale contract."""
 
@@ -210,9 +224,23 @@ class StreamplotSet(Quiver):
         self._speed = np.hypot(*uv.T)
         # Make one template in points. A zero stroke puts the tip exactly
         # at the endpoint; resizing this path also handles tiny 'fancy' heads.
-        self._head = FancyArrowPatch(
+        template = FancyArrowPatch(
             (-6, 0), (0, 0), arrowstyle=arrowstyle, mutation_scale=10,
-            linewidth=0, shrinkA=0, shrinkB=0).get_path()
+            linewidth=0, shrinkA=0, shrinkB=0)
+        self._head = template.get_path()
+        self._filled = self._head.codes is not None and Path.CLOSEPOLY in self._head.codes
+        style = template.get_arrowstyle()
+        self._inset = 0.
+        self._span = 6.
+        if self._filled and getattr(style, 'fillend', True):
+            if isinstance(style, mpl.patches.ArrowStyle.CurveFilledB):
+                # Keep just the triangle, dropping the template's line.
+                start = np.flatnonzero(self._head.codes == Path.MOVETO)[-1]
+                self._head = Path(self._head.vertices[start:], self._head.codes[start:])
+                self.headlength = self.headaxislength = 10 * style.head_length * arrowsize / width
+                self.headwidth = 20 * style.head_width * arrowsize / width
+            self._span = -self._head.vertices[:, 0].min()
+            self._inset = .75 * getattr(style, 'head_length', .6) * 10
         self.lines = LineCollection([], transform=axes.transData, zorder=zorder,
                                     linewidths=linewidth, capstyle='butt')
         if self._multicolor:
@@ -231,36 +259,58 @@ class StreamplotSet(Quiver):
         lengths = self._speed / self.scale * self.axes.bbox.width
         segments, values, owners, ends = _trace(
             self._field, self._seeds, self._source, lengths)
-        data = self.axes.transData.inverted().transform(segments.reshape(-1, 2))
-        data = data.reshape(-1, 2, 2)
-        if len(data) and not (self._variable_width or self._multicolor):
-            # A single stroked path avoids antialiasing gaps at every step.
-            paths = np.split(data, np.flatnonzero(np.diff(owners)) + 1)
-            self.lines.set_segments([np.vstack((p[0, 0], p[:, 1])) for p in paths])
-        else:
-            self.lines.set_segments(data)
+        to_data = self.axes.transData.inverted().transform
+        self.trajectories = []
+        shafts, heads, head_indices = [], [], []
+        visible = np.zeros(len(segments), dtype=bool)
+        boundaries = np.r_[0, np.flatnonzero(np.diff(owners)) + 1, len(owners)]
+        for first, stop in zip(boundaries[:-1], boundaries[1:]):
+            if first == stop:
+                continue
+            path = np.vstack((segments[first, 0], segments[first:stop, 1]))
+            self.trajectories.append(to_data(path))
+            if ends[stop - 1]:
+                # A full-width line reaching the tip sticks out through
+                # both sides of a tapered head. Join it inside the head,
+                # orienting the head along the chord from join to tip.
+                tip = path[-1]
+                length = lengths[owners[first]]
+                size = self._arrowsize * pixels_per_point
+                if not self._inset:
+                    size = min(size, length / self._span)
+                elif length <= size * self._span:
+                    path = path[:1]  # A short arrow consists of the head alone.
+                    size = np.hypot(*(tip - path[0])) / self._span
+                else:
+                    path = _shaft(path, size * self._inset)
+                join = path[-1] if self._inset else path[-2]
+                dx, dy = tip - join
+                tr = Affine2D().scale(size).rotate(np.arctan2(dy, dx)).translate(*tip)
+                heads.append(PathPatch(self._head, transform=tr))
+                head_indices.append(first + max(0, len(path) - 2))
+            if len(path) > 1:
+                data = to_data(path)
+                if self._variable_width or self._multicolor:
+                    shafts.extend(np.stack((data[:-1], data[1:]), axis=1))
+                    visible[first:first + len(path) - 1] = True
+                else:
+                    shafts.append(data)
+
+        self.lines.set_segments(shafts)
         if self._variable_width:
-            self.lines.set_linewidth(values[:, -1])
+            self.lines.set_linewidth(values[visible, -1])
         if self._multicolor:
-            self.lines.set_array(values[:, 2])
-            colors = self.lines.to_rgba(values[ends, 2])
+            self.lines.set_array(values[visible, 2])
+            colors = self.lines.to_rgba(values[head_indices, 2])
         else:
             colors = self.lines.get_colors()
-
-        heads = []
-        for (start, tip), length in zip(segments[ends], lengths[owners[ends]]):
-            dx, dy = tip - start
-            size = min(self._arrowsize * pixels_per_point, length / 6)
-            tr = Affine2D().scale(size).rotate(np.arctan2(dy, dx)).translate(*tip)
-            heads.append(PathPatch(self._head, transform=tr))
         self.arrows.set_paths(heads)
         self.arrows.set_color(colors)
         # Open heads (e.g. '->') need a stroke. Filled heads need no
         # outline, which would extend beyond the scaled length.
-        filled = self._head.codes is not None and Path.CLOSEPOLY in self._head.codes
-        widths = values[ends, -1] if self._variable_width else self.lines.get_linewidth()
-        self.arrows.set_linewidth(0 if filled else widths)
-        if not filled:
+        widths = values[head_indices, -1] if self._variable_width else self.lines.get_linewidth()
+        self.arrows.set_linewidth(0 if self._filled else widths)
+        if not self._filled:
             self.arrows.set_facecolor('none')
 
     def draw(self, renderer):
@@ -293,7 +343,9 @@ def velovect(axes, x, y, u, v, linewidth=None, color=None,
     color and linewidth may be scalars or arrays shaped like u. cmap and
     norm apply to color arrays. arrowsize scales the Matplotlib arrowstyle.
     The returned artist exposes lines (a LineCollection for colorbars) and
-    arrows (a PatchCollection of heads). Both are updated at draw time.
+    arrows (a PatchCollection of heads). Use trajectories for the complete
+    centreline paths in axes data coordinates, including the tips. All
+    three are updated at draw time.
     """
     if not isinstance(grains, (int, np.integer)) or grains < 1:
         raise ValueError("'grains' must be a positive integer")
