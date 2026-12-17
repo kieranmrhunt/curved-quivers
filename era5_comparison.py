@@ -93,14 +93,14 @@ def row(fig, data, bottom, *, storm):
         xticks = np.arange(50, 101, 10)
         yticks = np.arange(0, 31, 10)
         # Stagger rows and leave space for eastward arrows at the map edge.
-        xs, ys = np.meshgrid(np.arange(50.5, 102, 4.75), np.arange(-5, 36, 2.75))
+        xs, ys = np.meshgrid(np.arange(50.25, 102, 3.75), np.arange(-4.5, 36, 2.25))
         xs[::2] -= .75
         xs[1::2] += .75
         vmax, reference = 25, 15
 
     left, right, width, height = .059, .488, PANEL_WIDTH, PANEL_HEIGHT
     header = bottom + height + .025
-    fig.text(left, header, title, size=15, weight='bold', va='center')
+    fig.text(left, header, title, size=15, weight='normal', va='center')
     axes = []
     for x in [left, right]:
         ax = fig.add_axes([x, bottom, width, height], projection=CRS)
