@@ -14,7 +14,7 @@ import netCDF4 as nc
 import numpy as np
 from scipy.ndimage import distance_transform_edt
 
-from modplot import velovect
+from curved_quivers import curved_quiver
 
 
 CRS = ccrs.PlateCarree()
@@ -145,10 +145,10 @@ def row(fig, data, bottom, *, storm):
     # ArrowStyle specifies full length and half-width in units of 10 points.
     style = (f'-|>,head_length={straight.headlength / 10},'
              f'head_width={straight.headwidth / 20}')
-    curved = velovect(axes[1], lon, lat, u, v, color=INK, transform=CRS,
-                      grains=1, scale=np.nanmax(speed) / straight.scale,
-                      start_points=np.column_stack((xs, ys)),
-                      linewidth=width_pt, arrowsize=width_pt, arrowstyle=style)
+    curved = curved_quiver(axes[1], lon, lat, u, v, color=INK, transform=CRS,
+                           grains=1, scale=np.nanmax(speed) / straight.scale,
+                           start_points=np.column_stack((xs, ys)),
+                           linewidth=width_pt, arrowsize=width_pt, arrowstyle=style)
     key = axes[1].quiverkey(curved, .806, header, reference,
                             f'{reference} m s$^{{-1}}$', labelpos='E',
                             coordinates='figure', labelsep=.08, fontproperties={'size': 11})

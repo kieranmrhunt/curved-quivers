@@ -1,23 +1,27 @@
 # Curved quivers
 
-`velovect` draws short streamlines with lengths proportional to vector speed.
-It requires NumPy and Matplotlib. Run `python wrapper.py` to compare curved
-arrows, straight arrows and streamlines on a rotating field.
+`curved_quiver` draws short streamlines with lengths proportional to vector
+speed. It requires NumPy and Matplotlib. Run `python wrapper.py` to compare
+curved arrows, straight arrows and streamlines on a rotating field.
 
 ```python
 import matplotlib.pyplot as plt
 import numpy as np
-from modplot import velovect
+from curved_quivers import curved_quiver
 
 x = y = np.linspace(-3, 3, 101)
 X, Y = np.meshgrid(x, y)
 fig, ax = plt.subplots()
 ax.set(aspect='equal', ylim=(-3, 3.75))
-q = velovect(ax, x, y, -Y, X, grains=15, scale=1.3, color=np.hypot(X, Y))
+q = curved_quiver(ax, x, y, -Y, X, grains=15, scale=1.3, color=np.hypot(X, Y))
 ax.quiverkey(q, .45, .945, 2, '2 units', labelpos='E')
 fig.colorbar(q.lines, ax=ax, label='Speed')
 plt.show()
 ```
+
+For standalone use, copy `curved_quivers.py` alongside your script. Existing
+scripts using `from modplot import velovect` still work when both modules
+are present. The arguments and return value are unchanged.
 
 ## Reading the key
 
@@ -68,7 +72,7 @@ CRS. This example needs Cartopy and uses no downloaded map features.
 import cartopy.crs as ccrs
 import matplotlib.pyplot as plt
 import numpy as np
-from modplot import velovect
+from curved_quivers import curved_quiver
 
 lon = np.linspace(-180, 180, 181)
 lat = np.linspace(85, 45, 41)
@@ -79,7 +83,7 @@ source = ccrs.PlateCarree()
 fig, ax = plt.subplots(subplot_kw={'projection': ccrs.NorthPolarStereo()})
 ax.set_extent([-180, 180, 30, 90], crs=source)
 ax.gridlines()
-q = velovect(ax, lon, lat, u, v, transform=source, grains=16, scale=1.4)
+q = curved_quiver(ax, lon, lat, u, v, transform=source, grains=16, scale=1.4)
 ax.quiverkey(q, .17, .93, 10, '10 m/s', labelpos='E')
 plt.show()
 ```

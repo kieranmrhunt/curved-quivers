@@ -3,7 +3,7 @@
 import matplotlib.pyplot as plt
 import numpy as np
 
-from modplot import velovect
+from curved_quivers import curved_quiver
 
 
 def main():
@@ -24,8 +24,8 @@ def main():
     straight = axes[0].quiver(xs, ys, -ys, xs, scale_units='width',
                               scale=speed.max() * grains / scale)
     axes[1].streamplot(x, y, u, v, color='k')
-    curved = velovect(axes[2], x, y, u, v, color='k', arrowstyle='fancy',
-                      scale=scale, grains=grains)
+    curved = curved_quiver(axes[2], x, y, u, v, color='k', arrowstyle='fancy',
+                           scale=scale, grains=grains)
     for ax, arrows in [(axes[0], straight), (axes[2], curved)]:
         ax.quiverkey(arrows, .45, -.12, 3, '3 units', labelpos='E')
 

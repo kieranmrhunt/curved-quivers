@@ -7,7 +7,7 @@ from matplotlib.figure import Figure
 import numpy as np
 from numpy.testing import assert_allclose
 
-from modplot import interpgrid, velovect
+from curved_quivers import curved_quiver, interpgrid
 
 try:
     import cartopy.crs as ccrs
@@ -27,7 +27,7 @@ def key_length(key):
     return np.ptp(key.vector.get_transform().transform(path.vertices)[:, 0])
 
 
-class TestVelovect(unittest.TestCase):
+class TestCurvedQuiver(unittest.TestCase):
     def setUp(self):
         self.fig = Figure(figsize=(7, 4))
         FigureCanvasAgg(self.fig)
@@ -35,6 +35,11 @@ class TestVelovect(unittest.TestCase):
         self.x = np.linspace(0, 1, 5)
         self.u = np.ones((5, 5))
         self.v = np.zeros_like(self.u)
+
+    def test_legacy_import(self):
+        from modplot import velovect
+
+        self.assertIs(velovect, curved_quiver)
 
     def test_interpolation_last_cell_and_upper_edge(self):
         a = np.arange(9).reshape(3, 3)
@@ -46,8 +51,8 @@ class TestVelovect(unittest.TestCase):
         for u, options in [(self.v, {}), (self.u * np.nan, {}),
                            (np.ma.masked_all((5, 5)), {}),
                            (self.u, {'start_points': []})]:
-            q = velovect(self.ax, self.x, self.x, u, self.v, color=self.u,
-                         linewidth=self.u, **options)
+            q = curved_quiver(self.ax, self.x, self.x, u, self.v, color=self.u,
+                              linewidth=self.u, **options)
             self.fig.canvas.draw()
             self.assertEqual(q.lines.get_segments(), [])
             self.assertEqual(q.lines.get_array().size, 0)
@@ -57,8 +62,8 @@ class TestVelovect(unittest.TestCase):
     def test_mask_and_edge(self):
         u = np.ma.array(self.u, mask=False)
         u[:, 2] = np.ma.masked
-        q = velovect(self.ax, self.x, self.x, u, self.v, grains=2,
-                     start_points=[[0, 0], [.5, .5], [1, 1]])
+        q = curved_quiver(self.ax, self.x, self.x, u, self.v, grains=2,
+                          start_points=[[0, 0], [.5, .5], [1, 1]])
         self.fig.canvas.draw()
         # The first shaft stops before missing data. Other seeds are masked
         # or pointing out of the grid, so none gets a misleading head.
@@ -67,16 +72,16 @@ class TestVelovect(unittest.TestCase):
         self.assertEqual(q.arrows.get_paths(), [])
 
     def test_inward_from_upper_corner_ends_on_boundary(self):
-        q = velovect(self.ax, self.x, self.x, -self.u, self.v, grains=1,
-                     start_points=[[1, 1]])
+        q = curved_quiver(self.ax, self.x, self.x, -self.u, self.v, grains=1,
+                          start_points=[[1, 1]])
         self.fig.canvas.draw()
         self.assertEqual(len(q.arrows.get_paths()), 1)
         assert_allclose(q.trajectories[0][[0, -1]], [[1, 1], [0, 1]],
                         atol=1e-12)
 
     def test_filled_head_covers_shaft_end(self):
-        q = velovect(self.ax, self.x, self.x, self.u, self.v, linewidth=3,
-                     arrowsize=2, grains=4, start_points=[[.25, .5]])
+        q = curved_quiver(self.ax, self.x, self.x, self.u, self.v, linewidth=3,
+                          arrowsize=2, grains=4, start_points=[[.25, .5]])
         for dpi in (72, 300):
             self.fig.set_dpi(dpi)
             self.fig.canvas.draw()
@@ -90,9 +95,9 @@ class TestVelovect(unittest.TestCase):
                 self.assertTrue(head.contains_point(join + [0, sign * 1.5 * dpi / 72]))
 
     def test_tiny_head_has_no_protruding_shaft(self):
-        q = velovect(self.ax, self.x, self.x, self.u, self.v,
-                     scale=.04, start_points=[[.4, .5]], color=self.u,
-                     linewidth=self.u)
+        q = curved_quiver(self.ax, self.x, self.x, self.u, self.v,
+                          scale=.04, start_points=[[.4, .5]], color=self.u,
+                          linewidth=self.u)
         self.fig.canvas.draw()
         self.assertEqual(q.lines.get_segments(), [])
         head, = q.arrows.get_paths()
@@ -101,14 +106,14 @@ class TestVelovect(unittest.TestCase):
     def test_grid_roundoff_does_not_truncate_arrows(self):
         for n in (5, 101, 301):
             u = np.ones((2, n))
-            q = velovect(self.ax, np.linspace(0, 1, n), [0, 1], u, 0 * u)
+            q = curved_quiver(self.ax, np.linspace(0, 1, n), [0, 1], u, 0 * u)
             self.assertEqual(len(q.arrows.get_paths()), 14 * 15)
             q.remove()
 
     def test_descending_mesh_and_variable_styles(self):
         x, y = np.meshgrid([1, .8, 0], [1, .25, 0])
-        q = velovect(self.ax, x, y, 1 + y, 0 * y, color=x, linewidth=1 + y,
-                     cmap='plasma', start_points=[[.2, .5]], arrowstyle='fancy')
+        q = curved_quiver(self.ax, x, y, 1 + y, 0 * y, color=x, linewidth=1 + y,
+                          cmap='plasma', start_points=[[.2, .5]], arrowstyle='fancy')
         self.fig.colorbar(q.lines, ax=self.ax)
         self.fig.canvas.draw()
         assert_allclose(q.lines.get_linewidths(), 1.5)
@@ -119,8 +124,8 @@ class TestVelovect(unittest.TestCase):
     def test_key_uses_seed_speed_not_average_along_path(self):
         x, y = np.meshgrid(self.x, self.x)
         # Flow accelerates from 1.25 at the seed to a maximum of 2.
-        q = velovect(self.ax, x, y, 1 + x, 0 * y, start_points=[[.25, .5]],
-                     scale=1.3, grains=4)
+        q = curved_quiver(self.ax, x, y, 1 + x, 0 * y, start_points=[[.25, .5]],
+                          scale=1.3, grains=4)
         key = self.ax.quiverkey(q, .5, .9, 1.25, '1.25')
         for width in (7, 4):
             self.fig.set_size_inches(width, 5)
@@ -134,8 +139,8 @@ class TestVelovect(unittest.TestCase):
 
     def test_short_arrows_and_integer_inputs(self):
         u = np.full((2, 2), 40000, dtype=np.uint16)
-        q = velovect(self.ax, [0, 1], [0, 1], u, 0 * u,
-                     scale=.01, arrowstyle='fancy', start_points=[[.4, .5]])
+        q = curved_quiver(self.ax, [0, 1], [0, 1], u, 0 * u,
+                          scale=.01, arrowstyle='fancy', start_points=[[.4, .5]])
         key = self.ax.quiverkey(q, .5, .9, 40000, '40000')
         self.fig.canvas.draw()
         self.assertEqual(len(q.arrows.get_paths()), 1)
@@ -144,8 +149,8 @@ class TestVelovect(unittest.TestCase):
 
     def test_arc_length_in_rectangular_axes(self):
         x, y = np.meshgrid(self.x, self.x)
-        q = velovect(self.ax, x, y, .5 - y, x - .5, grains=3,
-                     start_points=[[.75, .5]])
+        q = curved_quiver(self.ax, x, y, .5 - y, x - .5, grains=3,
+                          start_points=[[.75, .5]])
         key = self.ax.quiverkey(q, .5, .9, .25, '0.25')
         self.fig.canvas.draw()
         path, = q.trajectories
@@ -158,10 +163,10 @@ class TestVelovect(unittest.TestCase):
                    dict(grains=0), dict(grains=1.1), dict(scale=np.inf),
                    dict(linewidth=-1), dict(color=np.ones((2, 2)))]:
             with self.subTest(kw=kw), self.assertRaises(ValueError):
-                velovect(self.ax, self.x, self.x, self.u, self.v, **kw)
+                curved_quiver(self.ax, self.x, self.x, self.u, self.v, **kw)
         for x in [[0], [0, 0], [0, 1, .5], [0, np.nan]]:
             with self.assertRaises(ValueError):
-                velovect(self.ax, x, self.x, self.u, self.v)
+                curved_quiver(self.ax, x, self.x, self.u, self.v)
 
 
 @unittest.skipIf(ccrs is None, 'Cartopy is optional')
@@ -175,9 +180,9 @@ class TestCartopy(unittest.TestCase):
     def test_projected_direction_and_key(self):
         ax = self.fig.add_subplot(projection=ccrs.NorthPolarStereo())
         ax.set_extent([-180, 180, 40, 90], crs=self.source)
-        q = velovect(ax, np.linspace(-180, 180, 5), [90, 60, 30],
-                     self.u, 0 * self.u, transform=self.source,
-                     start_points=[[90, 60]], grains=10)
+        q = curved_quiver(ax, np.linspace(-180, 180, 5), [90, 60, 30],
+                          self.u, 0 * self.u, transform=self.source,
+                          start_points=[[90, 60]], grains=10)
         key = ax.quiverkey(q, .5, .9, 1, '1')
         self.fig.canvas.draw()
         path, = q.trajectories
@@ -192,9 +197,9 @@ class TestCartopy(unittest.TestCase):
             self.fig.clear()
             ax = self.fig.add_subplot(projection=projection)
             ax.set_global()
-            q = velovect(ax, np.linspace(0, 360, 5), [-60, 0, 60],
-                         self.u, 0 * self.u, transform=self.source,
-                         start_points=[[176, 0]])
+            q = curved_quiver(ax, np.linspace(0, 360, 5), [-60, 0, 60],
+                              self.u, 0 * self.u, transform=self.source,
+                              start_points=[[176, 0]])
             self.fig.canvas.draw()
             self.assertLess(path_length(q), ax.bbox.width * .02)
             self.assertEqual(q.arrows.get_paths(), [])
