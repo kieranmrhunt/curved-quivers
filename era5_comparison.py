@@ -19,6 +19,7 @@ from modplot import velovect
 
 CRS = ccrs.PlateCarree()
 INK = '#102b3d'
+PANEL_WIDTH, PANEL_HEIGHT = .409, .38
 SPEED = LinearSegmentedColormap.from_list(
     'wind', ['#f7fbff', '#cdeaf1', '#78c9cf', '#77d2ad',
              '#e6e99e', '#ffc478', '#f4815c'])
@@ -61,7 +62,7 @@ def read_field(path, name, bounds, *, cyclone=False):
 
 def load_winds(analysis, u_monthly, v_monthly, pressure):
     # Retain a halo so arrows at the map margins can be integrated fully.
-    region = (80, 93, 9, 19)
+    region = (77, 93, 8, 21)
     x, y, u = read_field(analysis, 'u', region, cyclone=True)
     _, _, v = read_field(analysis, 'v', region, cyclone=True)
     storm = x, y, u, v
@@ -81,19 +82,24 @@ def row(fig, data, bottom, *, storm):
     speed = np.hypot(u, v)
     if storm:
         title = '(a)  Cyclone Amphan'
-        extent = (82.25, 90.25, 11, 17)
-        xticks = np.arange(83, 91)
-        yticks = np.arange(11, 18)
-        dx, dy, vmax, reference = .5, .5, 50, 30
+        extent = (79, 91, 10, 19)
+        xticks = np.arange(80, 91, 2)
+        yticks = np.arange(10, 19, 2)
+        xs, ys = np.meshgrid(np.arange(79.5, 91, .75), np.arange(10.5, 19, .75))
+        vmax, reference = 50, 30
     else:
         title = '(b)  Indian summer monsoon'
         extent = (47, 103, -6, 36)
         xticks = np.arange(50, 101, 10)
         yticks = np.arange(0, 31, 10)
-        dx, dy, vmax, reference = 5, 3.5, 25, 15
+        # Stagger rows and leave space for eastward arrows at the map edge.
+        xs, ys = np.meshgrid(np.arange(50.5, 102, 4.75), np.arange(-5, 36, 2.75))
+        xs[::2] -= .75
+        xs[1::2] += .75
+        vmax, reference = 25, 15
 
-    left, right, width, height = .059, .488, .409, .345
-    header = bottom + height + .023
+    left, right, width, height = .059, .488, PANEL_WIDTH, PANEL_HEIGHT
+    header = bottom + height + .025
     fig.text(left, header, title, size=15, weight='bold', va='center')
     axes = []
     for x in [left, right]:
@@ -105,8 +111,7 @@ def row(fig, data, bottom, *, storm):
                           extent=(lon[0] - .125, lon[-1] + .125,
                                   lat[-1] - .125, lat[0] + .125),
                           vmin=0, vmax=vmax, cmap=SPEED, interpolation='bilinear')
-        if not storm:
-            ax.coastlines('50m', color='#526476', linewidth=.65)
+        ax.coastlines('50m', color='#526476', linewidth=.65)
         ax.set_xticks(xticks, crs=CRS)
         ax.set_yticks(yticks, crs=CRS)
         ax.xaxis.set_major_formatter(LongitudeFormatter())
@@ -123,12 +128,6 @@ def row(fig, data, bottom, *, storm):
     bar.ax.tick_params(labelsize=9, width=.6, length=3)
     bar.set_label('Wind speed (m s$^{-1}$)', size=10, labelpad=6)
 
-    west, east, south, north = extent
-    xs, ys = np.meshgrid(np.arange(west + dx / 2, east, dx),
-                         np.arange(south + dy / 2, north, dy))
-    if not storm:
-        xs[::2] += 1
-        xs[1::2] -= 1
     i = np.searchsorted(lon, xs)
     j = np.searchsorted(-lat, -ys)
     np.testing.assert_array_equal(xs, lon[i])
@@ -171,12 +170,11 @@ def row(fig, data, bottom, *, storm):
 
 def plot(storm, monsoon):
     """Return the paired comparison with a shared key for each row."""
-    fig = plt.figure(figsize=(13, 13 * .409 * .75 / .345))
-    fig.text(.478, .955, '850 hPa winds', size=22, weight='bold', va='center', ha='center')
+    fig = plt.figure(figsize=(13, 13 * PANEL_WIDTH * .75 / PANEL_HEIGHT))
     for x, text in [(.2635, 'Matplotlib quiver'), (.6925, 'Curved quivers')]:
-        fig.text(x, .903, text, size=15, weight='semibold', ha='center')
-    row(fig, storm, .5, storm=True)
-    row(fig, monsoon, .046, storm=False)
+        fig.text(x, .964, text, size=15, weight='semibold', ha='center')
+    row(fig, storm, .53, storm=True)
+    row(fig, monsoon, .05, storm=False)
     return fig
 
 
@@ -186,8 +184,8 @@ def main():
         parser.add_argument(name, type=Path)
     args = parser.parse_args()
     data = load_winds(args.analysis, args.u_monthly, args.v_monthly, args.pressure)
-    with plt.rc_context({'text.color': INK, 'axes.labelcolor': INK,
-                         'xtick.color': INK, 'ytick.color': INK, 'pdf.fonttype': 42}):
+    with plt.rc_context({'text.color': 'black', 'axes.labelcolor': 'black',
+                         'xtick.color': 'black', 'ytick.color': 'black', 'pdf.fonttype': 42}):
         fig = plot(*data)
         args.output_dir.mkdir(exist_ok=True, parents=True)
         for ext in ['png', 'pdf']:

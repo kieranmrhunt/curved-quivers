@@ -107,7 +107,7 @@ with latitude decreasing north to south. Larger domains are fine.
 - For [Cyclone Amphan](https://www.pib.gov.in/PressReleasePage.aspx?PRID=1624992),
   supply [ERA5 hourly pressure-level winds](https://cds.climate.copernicus.eu/datasets/reanalysis-era5-pressure-levels)
   (`u` and `v` at 850 hPa) in the first file. Include 18 May 2020 at 12 UTC
-  and cover 80–93°E, 9–19°N.
+  and cover 77–93°E, 8–21°N.
 - For the monsoon, supply [monthly pressure-level winds](https://cds.climate.copernicus.eu/datasets/reanalysis-era5-pressure-levels-monthly-means)
   (`u` and `v` at 850 hPa) and [monthly surface pressure](https://cds.climate.copernicus.eu/datasets/reanalysis-era5-single-levels-monthly-means)
   (`sp` in Pa) for July in each year from 1991 through 2020. Cover
